@@ -416,6 +416,8 @@ button.chip:active{transform:scale(.94)}
 .xpb{display:flex;gap:10px;justify-content:center}
 .xpb button{font:inherit;font-weight:700;font-size:15px;padding:11px 20px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.14));background:var(--glass,rgba(255,255,255,.06));color:var(--ink);cursor:pointer}
 .xpb button:first-child{background:var(--ink);color:var(--bg,#0b0d14);border-color:transparent}
+
+#save.fin{opacity:.55}
 </style>
 <section class="g" aria-labelledby="muT"><h2 id="muT">Sets per muscle, last 7 days</h2><p class="mute" style="margin:4px 0 10px">Blue Žarko, pink Andrija. The dashed band is the 10–20 sets a week that grows muscle.</p><div id="mus"></div></section>
 
@@ -687,25 +689,28 @@ function renderToday(){
   const pts=[...DAYS].filter(x=>num(x.w)!=null).sort((x,y)=>x.id<y.id?-1:1).slice(-30);
   draws.push(()=>{if(pts.length>1){$('tdC').style.display='block';lineM($('tdC'),pts.map(p=>fmtD(p.id)),[{vals:pts.map(p=>num(p.w)),c:css('--b')}])}else $('tdC').style.display='none'});
 }
-let sbVis=false;function fabUpd(){const n=window.__nUnsaved||0;$('fab').hidden=!(n&&DB&&!sbVis);$('fabN').textContent=n}
+let sbVis=false;function fabUpd(){const n=window.__nUnsaved||0;$('fab').hidden=!(n&&DB&&!sbVis&&!(draft.__fin&&draft.__fin[tab]&&!draft.__edit));$('fabN').textContent=n}
 try{new IntersectionObserver(es=>{sbVis=es[0].isIntersecting;fabUpd()}).observe(document.querySelector('.savebar'))}catch(e){}
 document.body.appendChild($('fab'));$('fab').addEventListener('click',()=>{if(!window.__armT){arm();$('save').scrollIntoView({behavior:'smooth',block:'center'})}else $('save').click()});
 function actEx(T){T=T||tab;const dd=draft[T]||{};const sb=dd.__sub||{};const pl=(window.__ctx&&window.__ctx.plan||[]).filter(r=>r.Dan===T);return pl.map(r=>sb[r['Vežba']]&&r['Zamena ako je zauzeto']?r['Zamena ako je zauzeto']:r['Vežba']).map(n=>dd[n]).filter(Boolean)}
 function anyVal(T){return actEx(T).some(e=>Object.values(e||{}).some(o=>o&&Object.values(o).some(z=>String(z??'').trim()!=='')))}
 function updSave(){const dd=draft[tab]||{};const n=actEx().filter(e=>Object.values(e||{}).some(o=>o&&Object.keys(o).some(k=>/^s\d|min/.test(k)&&String(o[k]).trim()!==''))).length;
   window.__nUnsaved=n;fabUpd();
-  const edm=draft.__edit&&draft.__edit.tab===tab;$('save').disabled=!DB||(!n&&!edm);$('save').classList.toggle('danger',!!(edm&&!n));if(!window.__armT&&$('save').lastChild)$('save').lastChild.textContent=edm&&!n?'Delete this workout':edm?'Save changes':'Save workout';$('saveInfo').textContent=!DB?'Saving needs the page opened on claude.ai while signed in.':n?`${n} exercise${n>1?'s':''} ready to save${tmTxt()?' · '+tmTxt():''}`:'Fill in reps for the sets you did, then save.'}
+  const edm=draft.__edit&&draft.__edit.tab===tab;const lg=legacyEd(tab),grp=edm&&!lg,fin=!edm&&isFin(tab);
+  $('save').disabled=!DB||(lg?(!n&&!edm):grp?false:fin?true:!n);$('save').classList.toggle('danger',!!(lg&&!n));$('save').classList.toggle('fin',fin);
+  if(!window.__armT&&$('save').lastChild)$('save').lastChild.textContent=lg?(!n?'Delete this workout':'Save changes'):grp?'Done editing':fin?'Finished ✓':'Finish workout';
+  $('saveInfo').textContent=!DB?'Saving needs the page opened on claude.ai while signed in.':lg?(n?`${n} exercise${n>1?'s':''} ready to save`:'Fill in reps for the sets you did, then save.'):grp?'Changes save automatically.':fin?'Saved. You can still change any set, it saves automatically.':n?`Saved automatically${tmTxt()?' · '+tmTxt():''}. Finish stops the timer and moves you to the next workout.`:'Fill in reps for the sets you did. Everything saves automatically.'}
 function render(){
   draws.length=0;
   const plan=table('Plan').filter(r=>r.Dan&&r['Vežba']);
   const ids=new Set(DBS.map(d=>d.id));
   const sheetLog=table('Dnevnik').map(r=>({...r,__who:r.Osoba==='A'?'A':'Ž'})).filter(r=>r['Vežba']&&!(String(r.Napomena||'').match(/\[a:([^\]]+)\]/)&&ids.has(String(r.Napomena).match(/\[a:([^\]]+)\]/)[1])));
-  const dbLog=[...DBS].sort((a,b)=>(a.date+a.savedAt)<(b.date+b.savedAt)?-1:1).flatMap(d=>(d.entries||[]).map(e=>({Datum:d.date,'Nedelja ciklusa':d.week,Dan:d.day,'Vežba':e.ex,'Težina (kg)':e.w??null,S1:e.sets?.[0]??null,S2:e.sets?.[1]??null,S3:e.sets?.[2]??null,S4:e.sets?.[3]??null,'RIR (posl. serija)':e.rir??null,Napomena:e.note||null,'Mašina':e.m||null,_db:d.id,__who:e.who==='A'?'A':'Ž'})));
+  const dbLog=[...DBS].sort((a,b)=>(a.date+a.savedAt)<(b.date+b.savedAt)?-1:1).flatMap(d=>(d.entries||[]).map(e=>({Datum:d.date,'Nedelja ciklusa':d.week,Dan:d.day,'Vežba':e.ex,'Težina (kg)':e.w??null,S1:e.sets?.[0]??null,S2:e.sets?.[1]??null,S3:e.sets?.[2]??null,S4:e.sets?.[3]??null,'RIR (posl. serija)':e.rir??null,Napomena:e.note||null,'Mašina':e.m||null,_db:d.id,_g:ORDER.includes(d.day)?d.date+'|'+d.day:d.id,__who:e.who==='A'?'A':'Ž'})));
   const undated=sheetLog.filter(r=>!isD(r.Datum)),dated=[...sheetLog.filter(r=>isD(r.Datum)),...dbLog].map((r,i)=>({r,i})).sort((a,b)=>a.r.Datum<b.r.Datum?-1:a.r.Datum>b.r.Datum?1:a.i-b.i).map(x=>x.r);
   const log=[...undated,...dated];
   const cyc=table('Ciklus');
   // sessions in order
-  const sess=[];log.forEach(r=>{const k=(r._db||'')+'|'+(r.Datum||'')+'|'+(r['Nedelja ciklusa']||'')+'|'+(r.Dan||'');let s=sess.at(-1);if(!s||s.k!==k){s={k,d:r.Datum,w:r['Nedelja ciklusa'],dan:r.Dan,db:r._db,rows:[]};sess.push(s)}s.rows.push(r)});
+  const sess=[];log.forEach(r=>{const k=r._g?r._g:(r._db||'')+'|'+(r.Datum||'')+'|'+(r['Nedelja ciklusa']||'')+'|'+(r.Dan||'');let s=sess.at(-1);if(!s||s.k!==k){s={k,d:r.Datum,w:r['Nedelja ciklusa'],dan:r.Dan,db:r._db,rows:[]};sess.push(s)}s.rows.push(r)});
   const short=s=>isD(s.d)?fmtD(s.d):(String(s.w||'').replace('Pre plana ','P')+' '+String(s.dan||'').replace('Upper ','U').replace('Lower ','L')).trim();
   // cycle week
   const total=cyc.filter(r=>num(r.Nedelja)!=null).length||7;
@@ -765,7 +770,7 @@ Object.assign(ALTG,{"Leg press sedeći, stopala u širini ramena":["Feet shoulde
   $('guide').innerHTML=plan.filter(r=>r.Dan===tab).map(r=>{const m=r['Vežba'],a=r['Zamena ako je zauzeto'];
     return `<details class="gd" data-n="${esc(m)}"${opn.has(m)?' open':''}><summary><span>${esc(tr(m))}</span><span class="chev">›</span></summary>${a?`<div class="gdots"><button data-s="0" class="on">Main</button><button data-s="1">⇄ Substitute</button></div><div class="gsw">${slide(m,figK(m),false)}${slide(a,figK(a)||figK(m),true)}</div>`:slide(m,figK(m),false)}</details>`}).join('');
   // recent sessions
-  $('recent').innerHTML=sess.slice(-6).reverse().map(x=>`<div class="rs"><div><b>${esc(x.dan||'')}</b> <span class="mute">${esc(isD(x.d)?fmtD(x.d):tr(x.w||''))}</span><div class="mute" style="font-size:13px">${(n=>n+(n===1?' exercise':' exercises'))(new Set(x.rows.map(r=>norm(r['Vežba']))).size)} · ${PEOPLE.filter(p=>x.rows.some(r=>r.__who===p.k)).map(p=>`${esc(p.k)} ${x.rows.filter(r=>r.__who===p.k).reduce((t,r)=>t+sets(r).length,0)} sets`).join(' · ')}${(d=>d&&d.durMin?` · ⏱ ${d.durMin} min`:'')(DBS.find(z=>z.id===x.db))}</div></div>${x.db?`<div style="display:flex;flex:none">${ORDER.includes(x.dan)?`<button class="edit" data-id="${esc(x.db)}">Edit</button>`:''}<button class="del" data-id="${esc(x.db)}">Delete</button></div>`:''}</div>`).join('')||'<div class="empty">No sessions yet.</div>';
+  $('recent').innerHTML=sess.slice(-6).reverse().map(x=>`<div class="rs"><div><b>${esc(x.dan||'')}</b> <span class="mute">${esc(isD(x.d)?fmtD(x.d):tr(x.w||''))}</span><div class="mute" style="font-size:13px">${(n=>n+(n===1?' exercise':' exercises'))(new Set(x.rows.map(r=>norm(r['Vežba']))).size)} · ${PEOPLE.filter(p=>x.rows.some(r=>r.__who===p.k)).map(p=>`${esc(p.k)} ${x.rows.filter(r=>r.__who===p.k).reduce((t,r)=>t+sets(r).length,0)} sets`).join(' · ')}${(m=>m?` · ⏱ ${m} min`:'')(Math.max(0,...grpDocs(x.db).map(z=>z.durMin||0)))}</div></div>${x.db?`<div style="display:flex;flex:none">${ORDER.includes(x.dan)?`<button class="edit" data-id="${esc(x.db)}">Edit</button>`:''}<button class="del" data-id="${esc(x.db)}">Delete</button></div>`:''}</div>`).join('')||'<div class="empty">No sessions yet.</div>';
   // progress
   const lifts=[...plan.filter(r=>/Lower/.test(r.Dan)),...plan.filter(r=>/Upper/.test(r.Dan))].filter(r=>!range(r.Ponavljanja)?.min);
   const seen=new Set();const cards=[];
@@ -807,7 +812,7 @@ Object.assign(ALTG,{"Leg press sedeći, stopala u širini ramena":["Feet shoulde
   drawAll();
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.d;picked=true;render();renderEx()});
-$('exs').addEventListener('input',e=>{const t=e.target;if(!t.dataset.ex)return;if(t.dataset.f==='w'&&t.dataset.last!==''){const v=t.value.trim()===''?parseFloat(t.placeholder):parseFloat(t.value.replace(',','.'));t.classList.toggle('gain',v>+t.dataset.last)}const d=(draft[tab]=draft[tab]||{});const xe=(d[t.dataset.ex]=d[t.dataset.ex]||{});const x=(xe[t.dataset.who]=xe[t.dataset.who]||{});x[t.dataset.f]=t.value;if(!(draft.__edit&&draft.__edit.tab===tab)&&t.value.trim()!==''){const now=Date.now();if(!draft.__tm||draft.__tm.tab!==tab)draft.__tm={tab,start:now,last:now};else draft.__tm.last=now;tmShow()}if(draft.__tm&&draft.__tm.tab===tab&&!anyVal()){delete draft.__tm;tmShow()}keepDraft();prCheck(t.closest('.logrow'));updSave();pushLive(t.dataset.who)});
+$('exs').addEventListener('input',e=>{const t=e.target;if(!t.dataset.ex)return;if(t.dataset.f==='w'&&t.dataset.last!==''){const v=t.value.trim()===''?parseFloat(t.placeholder):parseFloat(t.value.replace(',','.'));t.classList.toggle('gain',v>+t.dataset.last)}const d=(draft[tab]=draft[tab]||{});const xe=(d[t.dataset.ex]=d[t.dataset.ex]||{});const x=(xe[t.dataset.who]=xe[t.dataset.who]||{});x[t.dataset.f]=t.value;if(!(draft.__edit&&draft.__edit.tab===tab)&&!isFin(tab)&&t.value.trim()!==''){const now=Date.now();if(!draft.__tm||draft.__tm.tab!==tab)draft.__tm={tab,start:now,last:now};else draft.__tm.last=now;tmShow()}if(draft.__tm&&draft.__tm.tab===tab&&!anyVal()){delete draft.__tm;tmShow()}keepDraft();prCheck(t.closest('.logrow'));updSave();pushLive(t.dataset.who)});
 $('exs').addEventListener('click',e=>{const sm=e.target.closest('.sum');if(sm){const el=sm.closest('.ex');el.classList.remove('collapsed');openEx.add(tab+el.dataset.i);const ins=[...el.querySelectorAll('.logrow input')];(ins.find(i=>i.value.trim()==='')||ins[0])?.focus({preventScroll:true});return}});
 $('exs').addEventListener('click',e=>{const b=e.target.closest('.mch');if(!b)return;const d=draft[tab]=draft[tab]||{};d.__mach=d.__mach||{};const cur=b.className.match(/m-(\w+)/)[1];const i=MACH.findIndex(x=>x[0]===cur);d.__mach[b.dataset.mx]=MACH[(i+1)%MACH.length][0];keepDraft();renderEx()});
 $('exs').addEventListener('click',e=>{const b=e.target.closest('.asb');if(!b)return;const d=draft[tab]=draft[tab]||{};const ex=b.dataset.ex,who=b.dataset.who;d[ex]=d[ex]||{};const o=d[ex][who]=d[ex][who]||{};o.mode=b.classList.contains('on')?'add':'assist';keepDraft();renderEx()});
@@ -856,36 +861,58 @@ $('wkIn').addEventListener('input',e=>{draft.__week=e.target.value;keepDraft()})
 $('dtIn').addEventListener('input',e=>{draft.__date=e.target.value;keepDraft()});
 const toast=(m,ok)=>{const t=$('toast');t.textContent=m;t.className='toast show'+(ok?'':' bad');clearTimeout(t._t);t._t=setTimeout(()=>t.className='toast',3500)};
 
-/* live sync: each person's unsaved rows are shared between phones */
+/* autosave + sync: every set goes straight to the database, one doc per person per session */
 const DEV=(()=>{try{let d=localStorage.getItem('trDev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('trDev',d)}return d}catch(e){return 'x'+Math.random().toString(36).slice(2,8)}})();
 const LF=['w','s0','s1','s2','s3','rir','min','mode'];
 const sessDate=()=>draft.__date||todayISO();
-const liveId=(date,T,who)=>`${date}_${String(T).replace(/\s+/g,'')}_${who==='Ž'?'Z':'A'}`;
-const LIVE_T={};const LIVE_SEEN={};
-function pushLive(who,T){T=T||tab;if(!DB||!T||(draft.__edit&&draft.__edit.tab===T))return;const k=T+'|'+who;clearTimeout(LIVE_T[k]);LIVE_T[k]=setTimeout(()=>{const dd=draft[T]||{};const rows={};for(const ex in dd){if(ex.startsWith('__'))continue;const o=(dd[ex]||{})[who];if(!o)continue;const r={};LF.forEach(f=>{if(o[f]!=null&&String(o[f]).trim()!=='')r[f]=String(o[f])});if(Object.keys(r).length)rows[ex]=r}
-  DB.doc('live/'+liveId(sessDate(),T,who)).set({date:sessDate(),day:T,who,rows,sub:dd.__sub||{},mach:dd.__mach||{},done:false,dev:DEV,at:new Date().toISOString()}).catch(()=>{})},600)}
+const pid=(date,T,who)=>`${date}_${String(T).replace(/\s+/g,'')}_${who==='Ž'?'Z':'A'}`;
+const AS_T={};const LIVE_SEEN={};let DBALL=[];
+const nn=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isNaN(x)?null:x};
+const legacyEd=T=>!!(draft.__edit&&draft.__edit.id&&draft.__edit.tab===T);
+const isFin=T=>!!(draft.__fin&&draft.__fin[T]);
+const isOpenToday=d=>d&&d.open&&d.date>=todayISO();
+function buildEntries(T,who){const dd=draft[T]||{};const plan=window.__ctx.plan.filter(r=>r.Dan===T);const out=[];
+  plan.forEach((r,idx)=>{const nm=((dd.__sub||{})[r['Vežba']]&&r['Zamena ako je zauzeto'])?r['Zamena ako je zauzeto']:r['Vežba'];const e=(dd[nm]||{})[who];if(!e)return;
+    if(e.min!=null&&String(e.min).trim()!==''){out.push({ex:nm,who,w:null,sets:[],rir:null,note:`${e.min} min`});return}
+    const st=[0,1,2,3].map(j=>nn(e['s'+j])).filter(v=>v!=null);if(!st.length)return;
+    const wi=T===tab?document.getElementById(`w-${idx}-${who==='Ž'?'z':'a'}`):null;
+    let wv=isBW(nm)?0:(nn(e.w)??nn(wi&&wi.placeholder));const asst=isPull(nm)&&(wi?wi.dataset.assist==='1':(e.mode==='assist'||(nn(e.w)??0)<0));if(asst&&wv!=null)wv=-Math.abs(wv);
+    const mb=T===tab&&isCable(nm)?document.querySelector(`.mch[data-mx="${CSS.escape(nm)}"]`):null;const mm=mb?mb.className.match(/m-(\w+)/)[1]:(isCable(nm)&&dd.__mach&&dd.__mach[nm])||null;
+    out.push({ex:nm,who,w:wv,sets:st,rir:nn(e.rir),note:asst?'asistencija':mm?'sprava: '+machName(mm):null,...(mm?{m:mm}:{})})});return out}
+function entryRow(en){const o={};const mm=String(en.note||'').match(/^(\d+) min$/);if(mm&&!(en.sets||[]).length)o.min=mm[1];else{if(en.w!=null)o.w=String(en.w);(en.sets||[]).forEach((v,j)=>o['s'+j]=String(v));if(en.rir!=null)o.rir=String(en.rir)}return o}
+function pushLive(who,T){T=T||tab;if(!DB||!T||!ORDER.includes(T)||legacyEd(T))return;const k=T+'|'+who;clearTimeout(AS_T[k]);AS_T[k]=setTimeout(()=>autosave(who,T),700)}
+function sessDoc(who,T,open,dur){const date=sessDate();const id=pid(date,T,who);const ex=DBALL.find(d=>d.id===id);const entries=buildEntries(T,who);const now=new Date().toISOString();
+  const lg0=DBALL.find(d=>d.date===date&&d.day===T&&d.week!=null);const doc={date,week:draft.__week??(ex&&ex.week)??(lg0&&lg0.week)??window.__ctx.week,day:T,who,entries,open:open??(ex?!!ex.open:!isFin(T)),savedAt:open===false?now:(ex&&ex.savedAt||now),at:now,dev:DEV};const dm=dur??(ex&&ex.durMin);if(dm!=null)doc.durMin=dm;return {id,ex,doc}}
+async function autosave(who,T,open,dur){clearTimeout(AS_T[T+'|'+who]);const date=sessDate();const {id,ex,doc}=sessDoc(who,T,open,dur);draft.__day=todayISO();keepDraft();
+  try{
+    for(const lg of DBALL.filter(d=>!d.who&&d.date===date&&d.day===T&&(d.entries||[]).some(e=>e.who===who))){const {id:lid,...body}=lg;const rest=lg.entries.filter(e=>e.who!==who);if(rest.length)await DB.doc('workouts/'+lid).set({...body,entries:rest});else await DB.doc('workouts/'+lid).delete();if(doc.durMin==null&&lg.durMin)doc.durMin=lg.durMin;if(!ex&&open==null)doc.open=false}
+    if(!doc.entries.length){if(ex)await DB.doc('workouts/'+id).delete();return false}
+    await DB.doc('workouts/'+id).set(doc);return true}catch(err){toast('Not saved yet, check your connection',false);return false}}
+function grpDocs(id){const d=DBALL.find(z=>z.id===id);if(!d)return [];return ORDER.includes(d.day)?DBALL.filter(z=>z.date===d.date&&z.day===d.day):[d]}
 function liveFocus(){const a=document.activeElement;return a&&$('exs').contains(a)&&a.dataset&&a.dataset.ex?a:null}
 function applyLive(docs){const date=sessDate();let touched=false,restruct=false;const fa=liveFocus();
-  for(const d of docs){if(!d||d.dev===DEV)continue;
-    if(d.date<date){continue}if(d.date!==date)continue;const T=d.day;if(draft.__edit&&draft.__edit.tab===T)continue;
-    const seenK=d.id+'@'+d.at;if(LIVE_SEEN[d.id]===seenK)continue;LIVE_SEEN[d.id]=seenK;
-    const dd=draft[T]=draft[T]||{};const who=d.who;const isF=(ex,f)=>fa&&T===tab&&fa.dataset.ex===ex&&fa.dataset.who===who&&(!f||fa.dataset.f===f);
-    if(d.done){for(const ex in dd){if(ex.startsWith('__')||!dd[ex]||!dd[ex][who]||isF(ex))continue;delete dd[ex][who];touched=true}
-      if(!anyVal(T)){delete draft[T];if(draft.__tm&&draft.__tm.tab===T)delete draft.__tm;if(draft.__wu)delete draft.__wu[T];if(T===tab){picked=false;restruct=true}}continue}
-    const rows=d.rows||{};
-    for(const ex in dd){if(ex.startsWith('__')||rows[ex]||!dd[ex]||!dd[ex][who]||isF(ex))continue;delete dd[ex][who];touched=true}
-    for(const ex in rows){const cur=((dd[ex]=dd[ex]||{})[who]=dd[ex][who]||{});LF.forEach(f=>{if(isF(ex,f))return;const v=rows[ex][f];if(v==null){if(cur[f]!=null&&String(cur[f])!==''){delete cur[f];touched=true;if(f==='mode')restruct=true}}else if(String(cur[f]??'')!==v){cur[f]=v;touched=true;if(f==='mode')restruct=true}})}
-    if(d.at>(dd.__liveAt||'')){if(JSON.stringify(d.sub||{})!==JSON.stringify(dd.__sub||{})){dd.__sub={...(d.sub||{})};restruct=true}if(JSON.stringify(d.mach||{})!==JSON.stringify(dd.__mach||{})){dd.__mach={...(d.mach||{})};restruct=true}dd.__liveAt=d.at}
-    if(touched&&T===tab&&Object.keys(rows).length){const now=Date.now();if(!draft.__tm||draft.__tm.tab!==T)draft.__tm={tab:T,start:now,last:now};else draft.__tm.last=now}
+  for(const d of docs){if(!d||d.date!==date||!ORDER.includes(d.day)||!Array.isArray(d.entries))continue;const T=d.day;if(legacyEd(T))continue;
+    const mine=d.dev===DEV||!d.who;const seenK=d.id+'@'+(d.at||d.savedAt||'');if(LIVE_SEEN[d.id]===seenK)continue;LIVE_SEEN[d.id]=seenK;
+    const dd=draft[T]=draft[T]||{};const plan=window.__ctx.plan.filter(r=>r.Dan===T);
+    const whos=d.who?[d.who]:[...new Set(d.entries.map(e=>e.who))];
+    for(const who of whos){const isF=(ex,f)=>fa&&T===tab&&fa.dataset.ex===ex&&fa.dataset.who===who&&(!f||fa.dataset.f===f);const ents=d.entries.filter(e=>e.who===who);
+      if(!mine){for(const ex in dd){if(ex.startsWith('__')||!dd[ex]||!dd[ex][who]||isF(ex))continue;if(!ents.some(e=>e.ex===ex)){delete dd[ex][who];touched=true}}}
+      for(const en of ents){const row=plan.find(r=>same(r['Vežba'],en.ex))||plan.find(r=>r['Zamena ako je zauzeto']&&same(r['Zamena ako je zauzeto'],en.ex));if(!row)continue;const isSub=!same(row['Vežba'],en.ex);const nm=isSub?row['Zamena ako je zauzeto']:row['Vežba'];
+        const cur=(dd[nm]||{})[who];if(mine&&cur&&LF.some(f=>String(cur[f]??'').trim()!==''))continue;
+        if(isSub&&!(dd.__sub||{})[row['Vežba']]){dd.__sub={...(dd.__sub||{}),[row['Vežba']]:true};restruct=true}
+        if(en.m&&(dd.__mach||{})[nm]!==en.m){dd.__mach={...(dd.__mach||{}),[nm]:en.m};restruct=true}
+        const o=entryRow(en);const c=((dd[nm]=dd[nm]||{})[who]=dd[nm][who]||{});
+        LF.forEach(f=>{if(f==='mode'||isF(nm,f))return;const v=o[f];if(v==null){if(c[f]!=null&&String(c[f])!==''){delete c[f];touched=true}}else if(String(c[f]??'')!==v){c[f]=v;touched=true}})}}
+    if(d.who===VIEWER&&d.open===false&&!isFin(T)){draft.__fin={...(draft.__fin||{}),[T]:true};touched=true}
+    if(!d.who&&d.entries.some(e=>e.who===VIEWER)&&!isFin(T)){draft.__fin={...(draft.__fin||{}),[T]:true};touched=true}
   }
   if(!touched&&!restruct)return;keepDraft();
-  if(restruct){if($('exs').contains(document.activeElement))pending=true;else{render();renderEx()}}
+  if(restruct||!$('exs').contains(document.activeElement)){if($('exs').contains(document.activeElement))pending=true;else{render();renderEx()}}
   else{const dd=draft[tab]||{};$('exs').querySelectorAll('input[data-ex][data-who][data-f]').forEach(i=>{if(i===document.activeElement)return;const v=String(((dd[i.dataset.ex]||{})[i.dataset.who]||{})[i.dataset.f]??'');if(i.value!==v){i.value=v;if(i.dataset.f==='w')fitW(i)}});
     $('exs').querySelectorAll('.ex').forEach(el=>{if(!el.contains(document.activeElement))collapseIfDone(el)});updSave();tmShow()}}
-function healLive(docs){if(!DB)return;const date=sessDate();for(const T in draft){if(T.startsWith('__')||!draft[T]||typeof draft[T]!=='object')continue;if(draft.__edit&&draft.__edit.tab===T)continue;
-  PEOPLE.forEach(p=>{const has=Object.keys(draft[T]).some(ex=>!ex.startsWith('__')&&draft[T][ex]&&draft[T][ex][p.k]&&LF.some(f=>String(draft[T][ex][p.k][f]??'').trim()!==''));if(!has)return;
-    const id=liveId(date,T,p.k);const r=docs.find(d=>d.id===id);if(!r||r.done&&r.dev===DEV||r.dev===DEV&&!LIVE_T[T+'|'+p.k]&&!r.rows)pushLive(p.k,T)})}}
-function cleanLive(docs){const lim=new Date(Date.now()-3*864e5).toISOString().slice(0,10);docs.filter(d=>d.dev===DEV&&d.date<lim).forEach(d=>DB.doc('live/'+d.id).delete().catch(()=>{}))}
+function healLive(docs){if(!DB)return;const date=sessDate();for(const T of ORDER){if(!draft[T]||legacyEd(T))continue;
+  PEOPLE.forEach(p=>{if(!buildEntries(T,p.k).length)return;if(!docs.some(d=>d.id===pid(date,T,p.k))&&!docs.some(d=>!d.who&&d.date===date&&d.day===T&&(d.entries||[]).some(e=>e.who===p.k)))pushLive(p.k,T)})}}
+function newDay(){if(draft.__day&&draft.__day!==todayISO()&&!draft.__edit){ORDER.forEach(T=>delete draft[T]);delete draft.__tm;delete draft.__fin;delete draft.__wu;delete draft.__date;delete draft.__week;draft.__day=todayISO();keepDraft()}}
 
 function exportText(){const L=[];const today=new Date().toISOString().slice(0,10);
   L.push(`# Training export ${today} (viewer ${VIEWER})`,`# Format: date | day | week | duration, then: who | exercise | kg | reps per set | RIR | machine/note`,'');
@@ -901,9 +928,19 @@ $('xpCopy').onclick=async()=>{const t=exportText();try{await navigator.clipboard
 $('xpFile').onclick=()=>dlTxt(exportText());
 function dlTxt(t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=`training-export-${new Date().toISOString().slice(0,10)}.txt`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 window.__armT=null;function disarm(){clearTimeout(window.__armT);window.__armT=null;$('save').classList.remove('arm');$('fab').classList.remove('arm');updSave()}
-function arm(){const n=window.__nUnsaved||0;$('save').classList.add('arm');$('fab').classList.add('arm');$('save').lastChild.textContent=$('save').classList.contains('danger')?'Tap again to delete':`Tap again to save ${n} exercise${n>1?'s':''}`;clearTimeout(window.__armT);window.__armT=setTimeout(disarm,4000)}
+function arm(){const n=window.__nUnsaved||0;$('save').classList.add('arm');$('fab').classList.add('arm');$('save').lastChild.textContent=$('save').classList.contains('danger')?'Tap again to delete':legacyEd(tab)?`Tap again to save ${n} exercise${n>1?'s':''}`:'Tap again to finish';clearTimeout(window.__armT);window.__armT=setTimeout(disarm,4000)}
 $('save').addEventListener('click',e=>{if(!window.__armT){e.stopImmediatePropagation();arm()}else disarm()},true);
 $('save').addEventListener('click',async()=>{
+  if(!DB||window.__saving)return;
+  if(!legacyEd(tab)){window.__saving=true;try{
+    if(draft.__edit&&draft.__edit.grp&&draft.__edit.tab===tab){for(const p of PEOPLE){if(AS_T[tab+'|'+p.k]!==undefined)await autosave(p.k,tab)}delete draft[tab];delete draft.__edit;delete draft.__date;delete draft.__week;keepDraft();toast(`${tab} updated ✓`,true);picked=false;render();renderEx();return}
+    for(const p of PEOPLE){if(p.k!==VIEWER&&AS_T[tab+'|'+p.k]!==undefined)await autosave(p.k,tab)}
+    if(!buildEntries(tab,VIEWER).length){toast('Log at least one set first',false);return}
+    const tm=draft.__tm&&draft.__tm.tab===tab?draft.__tm:null;const dur=tm?Math.max(1,Math.round((tm.last-tm.start)/60000)):null;
+    $('save').disabled=true;
+    if(!await autosave(VIEWER,tab,false,dur))return;
+    draft.__fin={...(draft.__fin||{}),[tab]:true};if(tm)delete draft.__tm;keepDraft();const done=tab;picked=false;render();renderEx();toast(`${done} finished ✓${dur?' · '+dur+' min':''}`,true)
+  }finally{window.__saving=false;updSave()}return}
   if(!DB)return;const dd=draft[tab]||{};const n=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isNaN(x)?null:x};
   const plan=window.__ctx.plan.filter(r=>r.Dan===tab);
   const entries=[];plan.forEach((r,idx)=>{const nm=((dd.__sub||{})[r['Vežba']]&&r['Zamena ako je zauzeto'])?r['Zamena ako je zauzeto']:r['Vežba'];PEOPLE.forEach(p=>{const e=(dd[nm]||{})[p.k];if(!e)return;
@@ -917,28 +954,26 @@ $('save').addEventListener('click',async()=>{
   const tm=draft.__tm&&draft.__tm.tab===tab?draft.__tm:null;const doc={date,week,day:tab,entries,savedAt:ed?ed.savedAt:new Date().toISOString()};if(ed){doc.editedAt=new Date().toISOString();if(ed.durMin!=null)doc.durMin=ed.durMin}else if(tm)doc.durMin=Math.max(1,Math.round((tm.last-tm.start)/60000));if(dup&&dup.durMin!=null)doc.durMin=Math.max(dup.durMin,doc.durMin||0);if(dup){const key=e=>e.ex+'|'+e.who;const nk=new Set(entries.map(key));doc.entries=[...(dup.entries||[]).filter(e=>!nk.has(key(e))),...entries];}
   $('save').disabled=true;$('save').textContent='Saving…';
   try{await DB.doc('workouts/'+id).set(doc);
-    if(!ed){const ws=[...new Set(entries.map(e=>e.who))];ws.forEach(w=>{clearTimeout(LIVE_T[tab+'|'+w]);DB.doc('live/'+liveId(date,tab,w)).set({date,day:tab,who:w,rows:{},done:true,dev:DEV,at:new Date().toISOString()}).catch(()=>{})})}
     delete draft[tab];delete draft.__date;delete draft.__week;if(tm)delete draft.__tm;if(ed)delete draft.__edit;if(draft.__wu)delete draft.__wu[tab];keepDraft();toast(ed?`${tab} updated ✓`:`${tab} saved ✓${doc.durMin?' · '+doc.durMin+' min':''}`,true);picked=false;render();renderEx()}
   catch(err){toast('Not saved. Check your connection and try again.',false)}
   finally{window.__saving=false;$('save').innerHTML='<span>Save workout</span>';updSave()}
 });
 $('recent').addEventListener('click',e=>{const b=e.target.closest('.edit');if(!b)return;const doc=DBS.find(z=>z.id===b.dataset.id);if(!doc)return;
   const T=doc.day;const plan=window.__ctx.plan.filter(r=>r.Dan===T);const d={__sub:{}};
-  (doc.entries||[]).forEach(en=>{const row=plan.find(r=>same(r['Vežba'],en.ex))||plan.find(r=>r['Zamena ako je zauzeto']&&same(r['Zamena ako je zauzeto'],en.ex));if(!row)return;
+  grpDocs(doc.id).flatMap(z=>z.entries||[]).forEach(en=>{const row=plan.find(r=>same(r['Vežba'],en.ex))||plan.find(r=>r['Zamena ako je zauzeto']&&same(r['Zamena ako je zauzeto'],en.ex));if(!row)return;
     const isSub=!same(row['Vežba'],en.ex);if(isSub)d.__sub[row['Vežba']]=true;const nm=isSub?row['Zamena ako je zauzeto']:row['Vežba'];
     const o={};const mm=String(en.note||'').match(/^(\d+) min$/);if(mm&&!(en.sets||[]).length)o.min=mm[1];else{if(en.w!=null)o.w=String(en.w);(en.sets||[]).forEach((v,j)=>o['s'+j]=String(v));if(en.rir!=null)o.rir=String(en.rir)}
     (d[nm]=d[nm]||{})[en.who]=o});
-  draft[T]=d;draft.__edit={id:doc.id,tab:T,savedAt:doc.savedAt,durMin:doc.durMin??null};draft.__date=doc.date;draft.__week=doc.week;keepDraft();
+  draft[T]=d;draft.__edit=grpDocs(doc.id).some(z=>z.who)?{grp:true,tab:T}:{id:doc.id,tab:T,savedAt:doc.savedAt,durMin:doc.durMin??null};draft.__date=doc.date;draft.__week=doc.week;keepDraft();
   tab=T;picked=true;render();renderEx();$('dayT').scrollIntoView({behavior:'smooth',block:'start'})});
 $('recent').addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b||!DB)return;
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Delete'}},3000);return}
-  try{await DB.doc('workouts/'+b.dataset.id).delete();if(draft.__edit&&draft.__edit.id===b.dataset.id){const T=draft.__edit.tab;delete draft[T];delete draft.__edit;delete draft.__date;delete draft.__week;keepDraft()}picked=false;toast('Session deleted',true)}catch(err){toast('Could not delete',false)}});
+  try{for(const z of grpDocs(b.dataset.id))await DB.doc('workouts/'+z.id).delete();if(draft.__edit&&draft.__edit.id===b.dataset.id){const T=draft.__edit.tab;delete draft[T];delete draft.__edit;delete draft.__date;delete draft.__week;keepDraft()}picked=false;toast('Session deleted',true)}catch(err){toast('Could not delete',false)}});
 (async()=>{try{const db=await window.claude?.use?.('db');if(!db){updSave();return}DB=db;updSave();
   const tm=setTimeout(()=>{$('saveInfo').textContent='Saved sessions are slow to load…'},10000);
   db.collection('days').onSnapshot(snap=>{DAYS=snap.docs.map(d=>({id:d.id,...d.data()}));$('hello').textContent='Welcome back, Žarko';$('mw').hidden=false;render()},()=>{NOTODAY=true;$('tdOpen').hidden=true;$('mw').hidden=true;$('hello').textContent='Welcome back, Andrija!';VIEWER='A';picked=false;tdSet(false);render()});
   db.collection('plans').onSnapshot(snap=>{PLANS=new Set(snap.docs.map(d=>d.id));render()},()=>{});
-  db.collection('live').onSnapshot(snap=>{const L=snap.docs.map(d=>({id:d.id,...d.data()}));applyLive(L);healLive(L);cleanLive(L)},e=>{console.warn('live off',e);setTimeout(()=>toast('Live sync is off: the live table is missing on the server',false),1500)});
-  db.collection('workouts').onSnapshot(snap=>{clearTimeout(tm);DBS=snap.docs.map(d=>({id:d.id,...d.data()})).filter(w=>Array.isArray(w.entries));render()},()=>{clearTimeout(tm)});
+  db.collection('workouts').onSnapshot(snap=>{clearTimeout(tm);newDay();DBALL=snap.docs.map(d=>({id:d.id,...d.data()})).filter(w=>Array.isArray(w.entries));DBS=DBALL.filter(w=>!isOpenToday(w));render();applyLive(DBALL);healLive(DBALL)},()=>{clearTimeout(tm)});
 }catch(e){}})();
 const ro=new ResizeObserver(()=>drawAll());ro.observe(document.body);
 new MutationObserver(drawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
