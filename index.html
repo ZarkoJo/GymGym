@@ -36,7 +36,7 @@ const CFG={url:'https://pfsowvcrfipaaqiljkyy.supabase.co',key:'sb_publishable_gL
       const load=async()=>{const {data,error}=await sb.from(name).select('id,data');if(error){err&&err(error);return false}cb({docs:data.map(r=>({id:r.id,data:()=>r.data}))});return true};
       if(!await load())return;
       try{sb.channel('rt-'+name).on('postgres_changes',{event:'*',schema:'public',table:name},()=>load()).subscribe()}catch(e){}
-      document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>{if(!document.hidden)load()},60000)})();return()=>{}}}}
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>{if(!document.hidden)load()},name==='live'?4000:60000)})();return()=>{}}}}
   function doc(path){const i=path.indexOf('/'),t=path.slice(0,i),id=path.slice(i+1);
     return{async set(d){const {error}=await sb.from(t).upsert({id,data:d,updated_at:new Date().toISOString()});if(error)throw error},
            async delete(){const {error}=await sb.from(t).delete().eq('id',id);if(error)throw error}}}
@@ -882,6 +882,9 @@ function applyLive(docs){const date=sessDate();let touched=false,restruct=false;
   if(restruct){if($('exs').contains(document.activeElement))pending=true;else{render();renderEx()}}
   else{const dd=draft[tab]||{};$('exs').querySelectorAll('input[data-ex][data-who][data-f]').forEach(i=>{if(i===document.activeElement)return;const v=String(((dd[i.dataset.ex]||{})[i.dataset.who]||{})[i.dataset.f]??'');if(i.value!==v){i.value=v;if(i.dataset.f==='w')fitW(i)}});
     $('exs').querySelectorAll('.ex').forEach(el=>{if(!el.contains(document.activeElement))collapseIfDone(el)});updSave();tmShow()}}
+function healLive(docs){if(!DB)return;const date=sessDate();for(const T in draft){if(T.startsWith('__')||!draft[T]||typeof draft[T]!=='object')continue;if(draft.__edit&&draft.__edit.tab===T)continue;
+  PEOPLE.forEach(p=>{const has=Object.keys(draft[T]).some(ex=>!ex.startsWith('__')&&draft[T][ex]&&draft[T][ex][p.k]&&LF.some(f=>String(draft[T][ex][p.k][f]??'').trim()!==''));if(!has)return;
+    const id=liveId(date,T,p.k);const r=docs.find(d=>d.id===id);if(!r||r.done&&r.dev===DEV||r.dev===DEV&&!LIVE_T[T+'|'+p.k]&&!r.rows)pushLive(p.k,T)})}}
 function cleanLive(docs){const lim=new Date(Date.now()-3*864e5).toISOString().slice(0,10);docs.filter(d=>d.dev===DEV&&d.date<lim).forEach(d=>DB.doc('live/'+d.id).delete().catch(()=>{}))}
 
 function exportText(){const L=[];const today=new Date().toISOString().slice(0,10);
@@ -934,7 +937,7 @@ $('recent').addEventListener('click',async e=>{const b=e.target.closest('.del');
   const tm=setTimeout(()=>{$('saveInfo').textContent='Saved sessions are slow to load…'},10000);
   db.collection('days').onSnapshot(snap=>{DAYS=snap.docs.map(d=>({id:d.id,...d.data()}));$('hello').textContent='Welcome back, Žarko';$('mw').hidden=false;render()},()=>{NOTODAY=true;$('tdOpen').hidden=true;$('mw').hidden=true;$('hello').textContent='Welcome back, Andrija!';VIEWER='A';picked=false;tdSet(false);render()});
   db.collection('plans').onSnapshot(snap=>{PLANS=new Set(snap.docs.map(d=>d.id));render()},()=>{});
-  db.collection('live').onSnapshot(snap=>{const L=snap.docs.map(d=>({id:d.id,...d.data()}));applyLive(L);cleanLive(L)},()=>{});
+  db.collection('live').onSnapshot(snap=>{const L=snap.docs.map(d=>({id:d.id,...d.data()}));applyLive(L);healLive(L);cleanLive(L)},e=>{console.warn('live off',e);setTimeout(()=>toast('Live sync is off: the live table is missing on the server',false),1500)});
   db.collection('workouts').onSnapshot(snap=>{clearTimeout(tm);DBS=snap.docs.map(d=>({id:d.id,...d.data()})).filter(w=>Array.isArray(w.entries));render()},()=>{clearTimeout(tm)});
 }catch(e){}})();
 const ro=new ResizeObserver(()=>drawAll());ro.observe(document.body);
