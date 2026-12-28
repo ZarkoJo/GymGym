@@ -212,7 +212,7 @@ details.gd.alt2{margin-left:18px;border-left:2px solid var(--line);padding-left:
 <div class="tabs" role="tablist" aria-label="Workout day" id="tabs"></div><p id="nxNote" hidden></p>
 <div id="tmRow" hidden><span class="tml"><i></i>Workout running</span><span class="tmr"><b id="tmV"></b><button id="tmR" type="button" aria-label="Reset workout timer" title="Reset timer">↺</button></span></div><div id="editBar" hidden><span id="editTxt"></span><button id="editCancel">Cancel</button></div><details id="wu"></details><div id="exs"></div>
 <div class="savebar"><button id="save" disabled><span>Save workout</span></button><span class="mute" style="font-size:14px" id="saveInfo"></span></div><button id="fab" aria-label="Save workout" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fabN"></span></button>
-<p class="mute" style="font-size:12px;line-height:1.5;margin:10px 0 0;text-align:center">Grey numbers are suggestions. Leave kg empty to use the suggested weight. When every set hits the top of the range, weight goes up 2.5 kg (upper) or 5 kg (legs and EZ bar).</p>
+<p class="mute ghint" style="font-size:12px;line-height:1.5;margin:10px 0 0;text-align:center">Grey numbers are suggestions. Leave kg empty to use the suggested weight. When every set hits the top of the range, weight goes up 2.5 kg (upper) or 5 kg (legs and EZ bar).</p>
 </section>
 
 <style>
@@ -418,6 +418,19 @@ button.chip:active{transform:scale(.94)}
 .xpb button:first-child{background:var(--ink);color:var(--bg,#0b0d14);border-color:transparent}
 
 #save.fin{opacity:.55}
+
+/* history view of a finished session */
+body.histv #save,body.histv #saveInfo,body.histv #wu,body.histv #tmRow,body.histv #fab{display:none!important}
+.hhd{text-align:center;padding:6px 0 14px}
+.hhd .hst{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.hhd .hst .ck{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:var(--b);color:light-dark(#fff,#1b2030);font-size:12px}
+.hhd .mute{margin:4px 0 10px;font-size:14px}
+.hhd .hedit{font:inherit;font-weight:700;font-size:14px;padding:8px 18px;border-radius:12px;border:1px solid var(--line,rgba(255,255,255,.14));background:transparent;color:var(--ink);cursor:pointer}
+.ex.hist .sum{cursor:default}
+.sum .smr small{font-size:11px;opacity:.8}
+
+body.histv .meta2,body.histv .ghint{visibility:hidden}
+body.histv .ghint{display:none}
 </style>
 <section class="g" aria-labelledby="muT"><h2 id="muT">Sets per muscle, last 7 days</h2><p class="mute" style="margin:4px 0 10px">Blue Žarko, pink Andrija. The dashed band is the 10–20 sets a week that grows muscle.</p><div id="mus"></div></section>
 
@@ -625,7 +638,7 @@ function collapseIfDone(el){if(!exDone(el)){el.classList.remove('collapsed');ret
   el.querySelector('.sum').innerHTML=`<span class="shd"><span class="ck">✓</span><b>${esc(el.querySelector('h3').textContent)}</b></span><span class="smcs">${parts.join('')}</span>`;el.classList.add('collapsed')}
 function fitW(i){const n=String(i.value||i.placeholder||'').length;i.classList.toggle('f4',n===4);i.classList.toggle('f5',n>=5)}
 function renderEx(){
-  pending=false;const {plan,log}=window.__ctx;const lower=/Lower/.test(tab);const dd=draft[tab]||{};
+  pending=false;{const H=typeof histFor==='function'?histFor(tab):null;document.body.classList.toggle('histv',!!H);if(H){$('exs').innerHTML=histHTML(tab,H);$('dayK').textContent='Done';window.__nUnsaved=0;fabUpd();return}}const {plan,log}=window.__ctx;const lower=/Lower/.test(tab);const dd=draft[tab]||{};
   $('exs').innerHTML=plan.filter(r=>r.Dan===tab).map((r,idx)=>{
     const orig=r['Vežba'],alt=r['Zamena ako je zauzeto'],sub=!!((dd.__sub||{})[orig]&&alt);const rr=range(r.Ponavljanja),ns0=Math.min(4,Math.max(1,num(r.Serije)||3)),ns=(window.__ctx&&window.__ctx.week===7)?Math.max(1,Math.ceil(ns0/2)):ns0,ex=sub?alt:orig;
     const cab=isCable(ex);const mlast=cab?log.filter(l=>same(l['Vežba'],ex)).at(-1):null;const mach=cab?(((dd.__mach||{})[ex]==='tg'?'tgp':(dd.__mach||{})[ex])||(mlast?machOf(mlast):'tgp')):null;
@@ -727,7 +740,7 @@ function render(){
   const nextOf=k=>{const ld=[...DBS].filter(d=>ORDER.includes(d.day)&&(d.entries||[]).some(e=>e.who===k)).sort((a,b)=>(a.savedAt||'')<(b.savedAt||'')?-1:1).at(-1);
     const dan=ld?ld.day:[...log].filter(r=>!r._db&&isD(r.Datum)&&r.__who===k).reverse().map(r=>r.Dan).find(d=>ORDER.includes(d));
     return dan?ORDER.at((ORDER.indexOf(dan)+1)%4):ORDER.at(0)};
-  const NX={};PEOPLE.forEach(p=>NX[p.k]=nextOf(p.k));
+  const NX={};PEOPLE.forEach(p=>NX[p.k]=nextOf(p.k));window.__NX=NX;
   // week calendar
   {const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
    const mon=d=>{const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);x.setHours(12,0,0,0);return x};
@@ -813,7 +826,7 @@ Object.assign(ALTG,{"Leg press sedeći, stopala u širini ramena":["Feet shoulde
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.d;picked=true;render();renderEx()});
 $('exs').addEventListener('input',e=>{const t=e.target;if(!t.dataset.ex)return;if(t.dataset.f==='w'&&t.dataset.last!==''){const v=t.value.trim()===''?parseFloat(t.placeholder):parseFloat(t.value.replace(',','.'));t.classList.toggle('gain',v>+t.dataset.last)}const d=(draft[tab]=draft[tab]||{});const xe=(d[t.dataset.ex]=d[t.dataset.ex]||{});const x=(xe[t.dataset.who]=xe[t.dataset.who]||{});x[t.dataset.f]=t.value;if(!(draft.__edit&&draft.__edit.tab===tab)&&!isFin(tab)&&t.value.trim()!==''){const now=Date.now();if(!draft.__tm||draft.__tm.tab!==tab)draft.__tm={tab,start:now,last:now};else draft.__tm.last=now;tmShow()}if(draft.__tm&&draft.__tm.tab===tab&&!anyVal()){delete draft.__tm;tmShow()}keepDraft();prCheck(t.closest('.logrow'));updSave();pushLive(t.dataset.who)});
-$('exs').addEventListener('click',e=>{const sm=e.target.closest('.sum');if(sm){const el=sm.closest('.ex');el.classList.remove('collapsed');openEx.add(tab+el.dataset.i);const ins=[...el.querySelectorAll('.logrow input')];(ins.find(i=>i.value.trim()==='')||ins[0])?.focus({preventScroll:true});return}});
+$('exs').addEventListener('click',e=>{const sm=e.target.closest('.sum');if(sm&&sm.closest('.hist'))return;if(sm){const el=sm.closest('.ex');el.classList.remove('collapsed');openEx.add(tab+el.dataset.i);const ins=[...el.querySelectorAll('.logrow input')];(ins.find(i=>i.value.trim()==='')||ins[0])?.focus({preventScroll:true});return}});
 $('exs').addEventListener('click',e=>{const b=e.target.closest('.mch');if(!b)return;const d=draft[tab]=draft[tab]||{};d.__mach=d.__mach||{};const cur=b.className.match(/m-(\w+)/)[1];const i=MACH.findIndex(x=>x[0]===cur);d.__mach[b.dataset.mx]=MACH[(i+1)%MACH.length][0];keepDraft();renderEx()});
 $('exs').addEventListener('click',e=>{const b=e.target.closest('.asb');if(!b)return;const d=draft[tab]=draft[tab]||{};const ex=b.dataset.ex,who=b.dataset.who;d[ex]=d[ex]||{};const o=d[ex][who]=d[ex][who]||{};o.mode=b.classList.contains('on')?'add':'assist';keepDraft();renderEx()});
 $('exs').addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.f!=='w')return;fitW(t);clearTimeout(window.__wT);const v=t.value.trim().replace(',','.');
@@ -869,7 +882,7 @@ const pid=(date,T,who)=>`${date}_${String(T).replace(/\s+/g,'')}_${who==='Ž'?'Z
 const AS_T={};const LIVE_SEEN={};let DBALL=[];
 const nn=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isNaN(x)?null:x};
 const legacyEd=T=>!!(draft.__edit&&draft.__edit.id&&draft.__edit.tab===T);
-const isFin=T=>!!(draft.__fin&&draft.__fin[T]);
+const isFin=T=>false;
 const isOpenToday=d=>d&&d.open&&d.date>=todayISO();
 function buildEntries(T,who){const dd=draft[T]||{};const plan=window.__ctx.plan.filter(r=>r.Dan===T);const out=[];
   plan.forEach((r,idx)=>{const nm=((dd.__sub||{})[r['Vežba']]&&r['Zamena ako je zauzeto'])?r['Zamena ako je zauzeto']:r['Vežba'];const e=(dd[nm]||{})[who];if(!e)return;
@@ -881,18 +894,31 @@ function buildEntries(T,who){const dd=draft[T]||{};const plan=window.__ctx.plan.
     out.push({ex:nm,who,w:wv,sets:st,rir:nn(e.rir),note:asst?'asistencija':mm?'sprava: '+machName(mm):null,...(mm?{m:mm}:{})})});return out}
 function entryRow(en){const o={};const mm=String(en.note||'').match(/^(\d+) min$/);if(mm&&!(en.sets||[]).length)o.min=mm[1];else{if(en.w!=null)o.w=String(en.w);(en.sets||[]).forEach((v,j)=>o['s'+j]=String(v));if(en.rir!=null)o.rir=String(en.rir)}return o}
 function pushLive(who,T){T=T||tab;if(!DB||!T||!ORDER.includes(T)||legacyEd(T))return;const k=T+'|'+who;clearTimeout(AS_T[k]);AS_T[k]=setTimeout(()=>autosave(who,T),700)}
-function sessDoc(who,T,open,dur){const date=sessDate();const id=pid(date,T,who);const ex=DBALL.find(d=>d.id===id);const entries=buildEntries(T,who);const now=new Date().toISOString();
+function sessDoc(who,T,open,dur){const date=sessDate();const id=pid(date,T,who);const ex=DBALL.find(d=>d.id===id);let entries=buildEntries(T,who);if(ex&&!ex.open&&!(draft.__edit&&draft.__edit.tab===T)){const nx=new Set(entries.map(e=>e.ex));entries=[...(ex.entries||[]).filter(e=>!nx.has(e.ex)),...entries]}const now=new Date().toISOString();
   const lg0=DBALL.find(d=>d.date===date&&d.day===T&&d.week!=null);const doc={date,week:draft.__week??(ex&&ex.week)??(lg0&&lg0.week)??window.__ctx.week,day:T,who,entries,open:open??(ex?!!ex.open:!isFin(T)),savedAt:open===false?now:(ex&&ex.savedAt||now),at:now,dev:DEV};const dm=dur??(ex&&ex.durMin);if(dm!=null)doc.durMin=dm;return {id,ex,doc}}
 async function autosave(who,T,open,dur){clearTimeout(AS_T[T+'|'+who]);const date=sessDate();const {id,ex,doc}=sessDoc(who,T,open,dur);draft.__day=todayISO();keepDraft();
   try{
     for(const lg of DBALL.filter(d=>!d.who&&d.date===date&&d.day===T&&(d.entries||[]).some(e=>e.who===who))){const {id:lid,...body}=lg;const rest=lg.entries.filter(e=>e.who!==who);if(rest.length)await DB.doc('workouts/'+lid).set({...body,entries:rest});else await DB.doc('workouts/'+lid).delete();if(doc.durMin==null&&lg.durMin)doc.durMin=lg.durMin;if(!ex&&open==null)doc.open=false}
     if(!doc.entries.length){if(ex)await DB.doc('workouts/'+id).delete();return false}
     await DB.doc('workouts/'+id).set(doc);return true}catch(err){toast('Not saved yet, check your connection',false);return false}}
+const viewerDone=(T,date)=>DBALL.some(d=>d.date===date&&d.day===T&&(d.who?(d.who===VIEWER&&d.open===false):(d.entries||[]).some(e=>e.who===VIEWER)));
+function histFor(T){return null;if(!ORDER.includes(T)||(draft.__edit&&draft.__edit.tab===T)||anyVal(T))return null;const nx=(window.__NX||{})[VIEWER];if(T===nx)return null;
+  const last=X=>DBS.filter(d=>d.day===X&&(d.entries||[]).length).map(d=>d.date).sort().at(-1);const lt=last(T);if(!lt)return null;const ln=nx?last(nx):null;if(ln&&lt<=ln)return null;
+  if((Date.now()-new Date(lt+'T12:00:00'))/864e5>12)return null;return {date:lt,docs:DBALL.filter(d=>d.date===lt&&d.day===T&&(d.entries||[]).length)}}
+function histHTML(T,H){const plan=window.__ctx.plan.filter(r=>r.Dan===T);const ents=H.docs.flatMap(d=>d.entries||[]);const used=new Set();const rows=[];
+  const add=(nm,list)=>{if(!list.length)return;list.forEach(e=>used.add(e));rows.push({nm,list})};
+  plan.forEach(r=>{const l=ents.filter(e=>!used.has(e)&&(same(r['Vežba'],e.ex)||(r['Zamena ako je zauzeto']&&same(r['Zamena ako je zauzeto'],e.ex))));add(l[0]?l[0].ex:r['Vežba'],l)});
+  const rest=ents.filter(e=>!used.has(e));[...new Set(rest.map(e=>e.ex))].forEach(x=>add(x,rest.filter(e=>e.ex===x)));
+  const wTxt=e=>{const mm=String(e.note||'').match(/^(\d+) min$/);if(mm&&!(e.sets||[]).length)return `${mm[1]}<small> min</small>`;if(e.w==null||+e.w===0)return 'BW';return (e.w<0?'−'+Math.abs(e.w):esc(String(e.w)))+'<small> kg</small>'};
+  const card=e=>{const p=PEOPLE.find(x=>x.k===e.who)||{c:'--a',k:e.who};return `<span class="smc"><span class="smh"><span class="nx" style="background:var(${p.c})">${esc(p.k)}</span><span class="smw">${wTxt(e)}</span></span><span class="smr">${esc((e.sets||[]).join('·'))}${e.rir!=null?` <small>RIR ${esc(String(e.rir))}</small>`:''}</span></span>`};
+  const dur=Math.max(0,...H.docs.map(d=>d.durMin||0));const open=H.docs.some(d=>d.open);const ppl=PEOPLE.filter(p=>ents.some(e=>e.who===p.k));
+  return `<div class="hhd"><div class="hst">${open?'In progress':'Finished'} <span class="ck">✓</span></div><div class="mute">${esc(fmtD(H.date))}${dur?` · ⏱ ${dur} min`:''} · ${ppl.map(p=>esc(p.name)).join(' & ')}</div><button type="button" class="hedit" data-id="${esc(H.docs[0].id)}">Edit</button></div>`+
+    rows.map(r=>`<div class="ex collapsed hist"><div class="sum"><span class="shd"><span class="ck">✓</span><b>${esc(tr(r.nm))}</b></span><span class="smcs">${PEOPLE.map(p=>r.list.filter(e=>e.who===p.k)).flat().map(card).join('')}</span></div></div>`).join('')}
 function grpDocs(id){const d=DBALL.find(z=>z.id===id);if(!d)return [];return ORDER.includes(d.day)?DBALL.filter(z=>z.date===d.date&&z.day===d.day):[d]}
 function liveFocus(){const a=document.activeElement;return a&&$('exs').contains(a)&&a.dataset&&a.dataset.ex?a:null}
 function applyLive(docs){const date=sessDate();let touched=false,restruct=false;const fa=liveFocus();
   for(const d of docs){if(!d||d.date!==date||!ORDER.includes(d.day)||!Array.isArray(d.entries))continue;const T=d.day;if(legacyEd(T))continue;
-    const mine=d.dev===DEV||!d.who;const seenK=d.id+'@'+(d.at||d.savedAt||'');if(LIVE_SEEN[d.id]===seenK)continue;LIVE_SEEN[d.id]=seenK;
+    const mine=d.dev===DEV||!d.who;if(mine||viewerDone(T,date)||(draft.__edit&&draft.__edit.tab===T))continue;const seenK=d.id+'@'+(d.at||d.savedAt||'');if(LIVE_SEEN[d.id]===seenK)continue;LIVE_SEEN[d.id]=seenK;
     const dd=draft[T]=draft[T]||{};const plan=window.__ctx.plan.filter(r=>r.Dan===T);
     const whos=d.who?[d.who]:[...new Set(d.entries.map(e=>e.who))];
     for(const who of whos){const isF=(ex,f)=>fa&&T===tab&&fa.dataset.ex===ex&&fa.dataset.who===who&&(!f||fa.dataset.f===f);const ents=d.entries.filter(e=>e.who===who);
@@ -903,14 +929,13 @@ function applyLive(docs){const date=sessDate();let touched=false,restruct=false;
         if(en.m&&(dd.__mach||{})[nm]!==en.m){dd.__mach={...(dd.__mach||{}),[nm]:en.m};restruct=true}
         const o=entryRow(en);const c=((dd[nm]=dd[nm]||{})[who]=dd[nm][who]||{});
         LF.forEach(f=>{if(f==='mode'||isF(nm,f))return;const v=o[f];if(v==null){if(c[f]!=null&&String(c[f])!==''){delete c[f];touched=true}}else if(String(c[f]??'')!==v){c[f]=v;touched=true}})}}
-    if(d.who===VIEWER&&d.open===false&&!isFin(T)){draft.__fin={...(draft.__fin||{}),[T]:true};touched=true}
-    if(!d.who&&d.entries.some(e=>e.who===VIEWER)&&!isFin(T)){draft.__fin={...(draft.__fin||{}),[T]:true};touched=true}
   }
   if(!touched&&!restruct)return;keepDraft();
   if(restruct||!$('exs').contains(document.activeElement)){if($('exs').contains(document.activeElement))pending=true;else{render();renderEx()}}
   else{const dd=draft[tab]||{};$('exs').querySelectorAll('input[data-ex][data-who][data-f]').forEach(i=>{if(i===document.activeElement)return;const v=String(((dd[i.dataset.ex]||{})[i.dataset.who]||{})[i.dataset.f]??'');if(i.value!==v){i.value=v;if(i.dataset.f==='w')fitW(i)}});
     $('exs').querySelectorAll('.ex').forEach(el=>{if(!el.contains(document.activeElement))collapseIfDone(el)});updSave();tmShow()}}
-function healLive(docs){if(!DB)return;const date=sessDate();for(const T of ORDER){if(!draft[T]||legacyEd(T))continue;
+function healLive(docs){if(!DB)return;const date=sessDate();let cl=false;if(!draft.__clean2){for(const T of ORDER){if(draft[T]&&viewerDone(T,date)&&!(draft.__edit&&draft.__edit.tab===T)){delete draft[T];cl=true}}delete draft.__fin;draft.__clean2=1;cl=true}if(cl){keepDraft();if(!$('exs').contains(document.activeElement)){render();renderEx()}}
+  for(const T of ORDER){if(!draft[T]||legacyEd(T))continue;
   PEOPLE.forEach(p=>{if(!buildEntries(T,p.k).length)return;if(!docs.some(d=>d.id===pid(date,T,p.k))&&!docs.some(d=>!d.who&&d.date===date&&d.day===T&&(d.entries||[]).some(e=>e.who===p.k)))pushLive(p.k,T)})}}
 function newDay(){if(draft.__day&&draft.__day!==todayISO()&&!draft.__edit){ORDER.forEach(T=>delete draft[T]);delete draft.__tm;delete draft.__fin;delete draft.__wu;delete draft.__date;delete draft.__week;draft.__day=todayISO();keepDraft()}}
 
@@ -939,7 +964,7 @@ $('save').addEventListener('click',async()=>{
     const tm=draft.__tm&&draft.__tm.tab===tab?draft.__tm:null;const dur=tm?Math.max(1,Math.round((tm.last-tm.start)/60000)):null;
     $('save').disabled=true;
     if(!await autosave(VIEWER,tab,false,dur))return;
-    draft.__fin={...(draft.__fin||{}),[tab]:true};if(tm)delete draft.__tm;keepDraft();const done=tab;picked=false;render();renderEx();toast(`${done} finished ✓${dur?' · '+dur+' min':''}`,true)
+    delete draft[tab];if(draft.__wu)delete draft.__wu[tab];if(tm)delete draft.__tm;keepDraft();const done=tab;picked=false;render();renderEx();toast(`${done} finished ✓${dur?' · '+dur+' min':''}`,true)
   }finally{window.__saving=false;updSave()}return}
   if(!DB)return;const dd=draft[tab]||{};const n=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isNaN(x)?null:x};
   const plan=window.__ctx.plan.filter(r=>r.Dan===tab);
@@ -958,14 +983,16 @@ $('save').addEventListener('click',async()=>{
   catch(err){toast('Not saved. Check your connection and try again.',false)}
   finally{window.__saving=false;$('save').innerHTML='<span>Save workout</span>';updSave()}
 });
-$('recent').addEventListener('click',e=>{const b=e.target.closest('.edit');if(!b)return;const doc=DBS.find(z=>z.id===b.dataset.id);if(!doc)return;
+function openEdit(id){const doc=DBALL.find(z=>z.id===id);if(!doc)return;
   const T=doc.day;const plan=window.__ctx.plan.filter(r=>r.Dan===T);const d={__sub:{}};
   grpDocs(doc.id).flatMap(z=>z.entries||[]).forEach(en=>{const row=plan.find(r=>same(r['Vežba'],en.ex))||plan.find(r=>r['Zamena ako je zauzeto']&&same(r['Zamena ako je zauzeto'],en.ex));if(!row)return;
     const isSub=!same(row['Vežba'],en.ex);if(isSub)d.__sub[row['Vežba']]=true;const nm=isSub?row['Zamena ako je zauzeto']:row['Vežba'];
     const o={};const mm=String(en.note||'').match(/^(\d+) min$/);if(mm&&!(en.sets||[]).length)o.min=mm[1];else{if(en.w!=null)o.w=String(en.w);(en.sets||[]).forEach((v,j)=>o['s'+j]=String(v));if(en.rir!=null)o.rir=String(en.rir)}
     (d[nm]=d[nm]||{})[en.who]=o});
   draft[T]=d;draft.__edit=grpDocs(doc.id).some(z=>z.who)?{grp:true,tab:T}:{id:doc.id,tab:T,savedAt:doc.savedAt,durMin:doc.durMin??null};draft.__date=doc.date;draft.__week=doc.week;keepDraft();
-  tab=T;picked=true;render();renderEx();$('dayT').scrollIntoView({behavior:'smooth',block:'start'})});
+  tab=T;picked=true;render();renderEx();$('dayT').scrollIntoView({behavior:'smooth',block:'start'})}
+$('recent').addEventListener('click',e=>{const b=e.target.closest('.edit');if(b)openEdit(b.dataset.id)});
+$('exs').addEventListener('click',e=>{const b=e.target.closest('.hedit');if(b)openEdit(b.dataset.id)});
 $('recent').addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b||!DB)return;
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Delete'}},3000);return}
   try{for(const z of grpDocs(b.dataset.id))await DB.doc('workouts/'+z.id).delete();if(draft.__edit&&draft.__edit.id===b.dataset.id){const T=draft.__edit.tab;delete draft[T];delete draft.__edit;delete draft.__date;delete draft.__week;keepDraft()}picked=false;toast('Session deleted',true)}catch(err){toast('Could not delete',false)}});
@@ -973,7 +1000,7 @@ $('recent').addEventListener('click',async e=>{const b=e.target.closest('.del');
   const tm=setTimeout(()=>{$('saveInfo').textContent='Saved sessions are slow to load…'},10000);
   db.collection('days').onSnapshot(snap=>{DAYS=snap.docs.map(d=>({id:d.id,...d.data()}));$('hello').textContent='Welcome back, Žarko';$('mw').hidden=false;render()},()=>{NOTODAY=true;$('tdOpen').hidden=true;$('mw').hidden=true;$('hello').textContent='Welcome back, Andrija!';VIEWER='A';picked=false;tdSet(false);render()});
   db.collection('plans').onSnapshot(snap=>{PLANS=new Set(snap.docs.map(d=>d.id));render()},()=>{});
-  db.collection('workouts').onSnapshot(snap=>{clearTimeout(tm);newDay();DBALL=snap.docs.map(d=>({id:d.id,...d.data()})).filter(w=>Array.isArray(w.entries));DBS=DBALL.filter(w=>!isOpenToday(w));render();applyLive(DBALL);healLive(DBALL)},()=>{clearTimeout(tm)});
+  db.collection('workouts').onSnapshot(snap=>{clearTimeout(tm);newDay();DBALL=snap.docs.map(d=>({id:d.id,...d.data()})).filter(w=>Array.isArray(w.entries));DBS=DBALL.filter(w=>!isOpenToday(w));render();applyLive(DBALL);healLive(DBALL);if(histFor(tab)||document.body.classList.contains('histv'))renderEx()},()=>{clearTimeout(tm)});
 }catch(e){}})();
 const ro=new ResizeObserver(()=>drawAll());ro.observe(document.body);
 new MutationObserver(drawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
