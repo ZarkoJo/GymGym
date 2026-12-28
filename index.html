@@ -97,7 +97,7 @@ header{position:relative}
 </style>
 <section class="g" aria-labelledby="wkT">
 <div class="wk"><svg class="ring" id="ring" viewBox="0 0 84 84" aria-hidden="true"></svg>
-<div><div class="mute" style="font-size:14px;font-weight:600">Training cycle</div><h2 id="wkT"></h2><div style="font-size:14px;font-weight:600;color:var(--b);margin:2px 0" id="wkR"></div><div class="mute" id="wkS" style="font-size:15px"></div><div class="steps" id="steps"></div></div></div>
+<div><div class="mute" style="font-size:14px;font-weight:600">Training cycle</div><h2><span id="wkT"></span> · <span id="wkR" style="color:var(--b)"></span></h2><div class="mute" id="wkS" style="font-size:14px;margin-top:2px"></div><div class="steps" id="steps" hidden></div></div></div>
 <div class="wks" id="wks" aria-label="Training calendar, swipe for previous weeks"></div>
 </section>
 
@@ -349,7 +349,7 @@ button.chip:active{transform:scale(.94)}
 .wkd.tr{background:color-mix(in srgb,var(--b) 14%,transparent);border-color:color-mix(in srgb,var(--b) 35%,transparent)}
 .wkd.tr .dl{color:var(--ink)}
 .wkd .dd{width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
-.wkd.tdy .dd{box-shadow:inset 0 0 0 1.5px var(--ink)}
+
 
 .wkd.fu .dd,.wkd.fu .dn{opacity:.4}
 
@@ -373,6 +373,44 @@ button.chip:active{transform:scale(.94)}
 .wkd.cl .dd{text-decoration:line-through}
 .wkd .dl{white-space:nowrap}
 .wkd .dp em{font-style:normal;font-size:8px;line-height:8px;color:var(--mute);margin-top:-1px}
+
+/* cycle card v2: ring + circles + stickers */
+.wks{margin-top:14px}
+.wkg{gap:0}
+.wkd,.wkd.tr,.wkd.pl,.wkd.cl{background:none!important;border:0!important;padding:0;gap:4px;border-radius:0}
+.wkd .dn{font-size:10px;font-weight:600;color:var(--mute);line-height:12px}
+.wkd .dc{position:relative;display:block}
+.wkd .dd{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;border:1px solid var(--line);color:var(--ink);box-sizing:border-box;line-height:1}
+.wkd.tr .dd{background:var(--b);border-color:var(--b);color:#0b0d14}
+.wkd.pl .dd{border:1.5px dashed var(--a)}
+.wkd.tdy .dd{border:2px solid var(--ink)}
+.wkd.tr.tdy .dd{border-color:var(--ink)}
+.wkd.cl .dd{opacity:.35;text-decoration:line-through}
+.wkd.fu:not(.pl) .dd{opacity:.55}
+.wkd .stk{position:absolute;top:-7px;right:-12px;padding:1px 4px;border-radius:6px;font-size:8.5px;font-weight:800;letter-spacing:.02em;line-height:11px;color:#fff;background:#2a2f45;border:1.5px solid light-dark(#fff,#f2f2f6);box-shadow:0 2px 4px rgba(0,0,0,.3);transform:rotate(12deg);white-space:nowrap}
+.wkd.pl .stk{background:var(--a)}
+.wkd .who{display:flex;justify-content:center;min-height:14px;margin-top:1px}
+.wkd .who .nx{width:13px;height:13px;border-radius:4px;font-size:7.5px;border-width:1.5px;margin:0 -1px}
+.wkd .who .nx:nth-child(2){transform:rotate(8deg)}
+.wkd .who em{font-style:normal;font-size:8px;color:var(--mute);line-height:14px}
+.wkh{justify-content:center;gap:10px;margin:8px 0 0;font-size:12px}
+.wkh i{width:10px;text-align:center}
+
+.steps[hidden]{display:none!important}
+
+/* done summary v2: Ž | A columns */
+.ex.collapsed{padding:5px 0;border-bottom:0}
+.ex.collapsed .sum{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px;text-align:center;background:var(--glass,rgba(255,255,255,.05));border:1px solid var(--line,rgba(255,255,255,.12))}
+.sum .shd{display:flex;justify-content:center;align-items:center;gap:8px;min-width:0}
+.sum .shd b{flex:0 1 auto;font-size:16px}
+.sum .ck{width:22px;height:22px;border:0;background:var(--b);color:light-dark(#fff,#1b2030);font-size:12px}
+.sum .smcs{display:flex;gap:8px}
+.sum .smc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.06))}
+.sum .smh{display:flex;align-items:center;justify-content:center;gap:6px}
+.sum .smc>.nx{margin-bottom:2px}
+.sum .smw{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sum .smw small{font-size:12px;font-weight:600;color:var(--mute)}
+.sum .smr{font-size:13px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 </style>
 <section class="g" aria-labelledby="muT"><h2 id="muT">Sets per muscle, last 7 days</h2><p class="mute" style="margin:4px 0 10px">Blue Žarko, pink Andrija. The dashed band is the 10–20 sets a week that grows muscle.</p><div id="mus"></div></section>
 
@@ -574,9 +612,10 @@ const openEx=new Set();
 function rowState(row){const ins=[...row.querySelectorAll('input[data-f^="s"],input[data-f="min"]')];const f=ins.filter(i=>i.value.trim()!=='').length;return f===0?'empty':f===ins.length?'full':'part'}
 function exDone(el){const st=[...el.querySelectorAll('.logrow')].map(rowState);return st.includes('full')&&st.every(x=>x!=='part')}
 function collapseIfDone(el){if(!exDone(el)){el.classList.remove('collapsed');return}
-  const parts=[...el.querySelectorAll('.logrow')].filter(r=>rowState(r)==='full').map(r=>{const who=r.querySelector('input').dataset.who;const m=r.querySelector('input[data-f="min"]');if(m)return `${who} ${m.value} min`;
-    const wi=r.querySelector('input[data-f="w"]');const w=(wi.dataset.assist==='1'&&(wi.value||wi.placeholder)?'−':'')+(wi.value||wi.placeholder);const ss=[...r.querySelectorAll('input[data-f^="s"]')].map(i=>i.value);return `${who} ${w?w+'×':''}${ss.join('·')}`});
-  el.querySelector('.sum').innerHTML=`<span class="ck">✓</span><b>${esc(el.querySelector('h3').textContent)}</b><span class="st">${esc(parts.join(' / '))}</span>`;el.classList.add('collapsed')}
+  const parts=[...el.querySelectorAll('.logrow')].filter(r=>rowState(r)==='full').map(r=>{const who=r.querySelector('input').dataset.who;const pc=(PEOPLE.find(p=>p.k===who)||{}).c||'--a';const tag=`<span class="nx" style="background:var(${pc})">${esc(who)}</span>`;const m=r.querySelector('input[data-f="min"]');if(m)return `<span class="smc">${tag}<span class="smw">${esc(m.value)}<small> min</small></span></span>`;
+    const wi=r.querySelector('input[data-f="w"]');const bw=wi.classList.contains('bwf');const w=(wi.dataset.assist==='1'&&(wi.value||wi.placeholder)?'−':'')+(wi.value||wi.placeholder);const ss=[...r.querySelectorAll('input[data-f^="s"]')].map(i=>i.value);
+    return `<span class="smc"><span class="smh">${tag}<span class="smw">${bw||!w?'BW':esc(w)+'<small> kg</small>'}</span></span><span class="smr">${esc(ss.join('·'))}</span></span>`});
+  el.querySelector('.sum').innerHTML=`<span class="shd"><span class="ck">✓</span><b>${esc(el.querySelector('h3').textContent)}</b></span><span class="smcs">${parts.join('')}</span>`;el.classList.add('collapsed')}
 function fitW(i){const n=String(i.value||i.placeholder||'').length;i.classList.toggle('f4',n===4);i.classList.toggle('f5',n>=5)}
 function renderEx(){
   pending=false;const {plan,log}=window.__ctx;const lower=/Lower/.test(tab);const dd=draft[tab]||{};
@@ -667,7 +706,7 @@ function render(){
   const total=cyc.filter(r=>num(r.Nedelja)!=null).length||7;
   const wk0=Math.min(...ORDER.map(d=>new Set(log.filter(r=>r.Dan===d&&r.__who===VIEWER&&isD(r.Datum)&&r.Datum>=CYC_START).map(r=>r.Datum)).size)); // full rounds of all 4 workouts done
   const week=(wk0%total)+1;const cw=cyc.find(r=>num(r.Nedelja)===week)||{};
-  $('wkT').textContent=`Week ${week} of ${total}`;$('wkR').textContent=`Target RIR ${cw['Ciljni RIR']??'—'}`;
+  $('wkT').textContent=`Week ${week}`;$('wkR').textContent=`RIR ${cw['Ciljni RIR']??'—'}`;
   $('wkS').textContent=cw.Fokus?tr(cw.Fokus):'';
   $('steps').innerHTML=Array.from({length:total},(_,i)=>`<i class="${i+1<week?'on':i+1===week?'now':''}"></i>`).join('');
 
@@ -692,8 +731,8 @@ function render(){
    const html=pages.map((days,pi)=>{const a=days[0],z=days[6];const cw=Math.floor((a-new Date(CYC_START+'T12:00'))/864e5/7);const wn=cw<0?null:(cw%total)+1;
      const rng=a.getMonth()===z.getMonth()?`${a.getDate()}–${z.getDate()} ${MN[z.getMonth()]}`:`${a.getDate()} ${MN[a.getMonth()]} – ${z.getDate()} ${MN[z.getMonth()]}`;
      const n=days.filter(d=>byD[iso(d)]).length;const np=days.filter(d=>pred[iso(d)]&&!byD[iso(d)]).length;
-     return `<div class="wkp${n?' has':''}"><div class="wkh"><span>${pi>0?'<i>‹</i> ':''}<b>${rng}</b></span><span>${n||!np?`${n} workout${n===1?'':'s'}`:''}${n&&np?' · ':''}${np?`${np} planned`:''}${pi<pages.length-1?' <i>›</i>':''}</span></div><div class="wkg">${days.map((d,i)=>{const k=iso(d),o=byD[k];const g=GYM[k],cl=g==='closed'&&!o,pl=!o&&!cl&&pred[k];const cls=[o?'tr':'',k===today?'tdy':'',k>today?'fu':'',cl?'cl':'',pl?'pl':'',(!o&&!cl&&k>=today)?'can':''].join(' ');
-       return `<div class="wkd ${cls}" data-d="${k}"><span class="dn">${DN[i]}</span><span class="dd">${d.getDate()}</span><span class="dl">${o?[...o.days].map(sh).join('/'):cl?'closed':pl?sh(pl):g?g:''}</span><span class="dp">${o?(o.who.has('Ž')?'<i class="z"></i>':'')+(o.who.has('A')?'<i class="a"></i>':''):pl&&g?`<em>${g}</em>`:''}</span></div>`}).join('')}</div></div>`}).join('');
+     return `<div class="wkp${n?' has':''}"><div class="wkg">${days.map((d,i)=>{const k=iso(d),o=byD[k];const g=GYM[k],cl=g==='closed'&&!o,pl=!o&&!cl&&pred[k];const cls=[o?'tr':'',k===today?'tdy':'',k>today?'fu':'',cl?'cl':'',pl?'pl':'',(!o&&!cl&&k>=today)?'can':''].join(' ');
+       const lab=(o?[...o.days].map(sh).map(x=>x.length>3?x.slice(0,3):x).join('/'):pl?sh(pl):'');return `<div class="wkd ${cls}" data-d="${k}"><span class="dn">${DN[i]}</span><span class="dc"><span class="dd">${d.getDate()}</span>${lab?`<span class="stk">${lab}</span>`:''}</span><span class="who">${o?PEOPLE.filter(p=>o.who.has(p.k)).map(p=>`<span class="nx" style="background:var(${p.c})">${p.k}</span>`).join(''):cl?'<em>closed</em>':g?`<em>${g}</em>`:''}</span></div>`}).join('')}</div><div class="wkh">${pi>0?'<i>‹</i>':'<i></i>'}<span><b>${rng}</b> · ${n||!np?`${n} workout${n===1?'':'s'}`:''}${n&&np?' · ':''}${np?`${np} planned`:''}</span>${pi<pages.length-1?'<i>›</i>':'<i></i>'}</div></div>`}).join('');
    const el=$('wks');const fitH=()=>{const ps=el.children;if(!ps.length)return;const i=Math.max(0,Math.min(ps.length-1,Math.round(el.scrollLeft/el.clientWidth)));el.style.height=ps[i].offsetHeight+'px'};
    if(!el.dataset.on){el.dataset.on=1;let t;el.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(fitH,80)},{passive:true});window.addEventListener('resize',fitH)}
    if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html;requestAnimationFrame(()=>{if(!el.dataset.sc){const ci=pages.findIndex(p=>iso(p[0])===iso(mNow));el.scrollLeft=el.clientWidth*Math.max(0,ci);el.dataset.sc=1}fitH()})}}
